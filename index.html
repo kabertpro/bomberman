@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bomberman Pro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            max-width: 95vw;
+            max-height: 95vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #gameHeader {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .gameInfo {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        #gameCanvas {
+            border: 4px solid #667eea;
+            border-radius: 10px;
+            background: #2d3748;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        #menu, #gameOver, #victory, #credits {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        #menu h1, #gameOver h1, #victory h1, #credits h1 {
+            font-size: clamp(32px, 8vw, 72px);
+            color: #fff;
+            text-shadow: 0 0 20px #667eea, 0 0 40px #764ba2;
+            margin-bottom: 30px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #controls {
+            margin-top: 15px;
+            text-align: center;
+            color: #667eea;
+            font-size: 14px;
+        }
+
+        .creditsList {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 15px;
+            margin: 20px 0;
+        }
+
+        .creditsList p {
+            color: white;
+            font-size: 20px;
+            margin: 10px 0;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            #gameContainer {
+                padding: 10px;
+            }
+            
+            .gameInfo {
+                font-size: 14px;
+                padding: 8px 15px;
+            }
+            
+            .button {
+                padding: 12px 30px;
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="menu">
+        <h1>💣 BOMBERMAN PRO 💣</h1>
+        <button class="button" onclick="startGame()">INICIAR JUEGO</button>
+        <button class="button" onclick="showCredits()">CRÉDITOS</button>
+    </div>
+
+    <div id="credits" class="hidden">
+        <h1>CRÉDITOS</h1>
+        <div class="creditsList">
+            <p>🎮 Cielo Imaña</p>
+            <p>🎮 Eithan Herrera</p>
+            <p>🎮 Luan Ortiz</p>
+            <p>🎮 Jair Coyo</p>
+        </div>
+        <button class="button" onclick="hideCredits()">VOLVER</button>
+    </div>
+
+    <div id="gameOver" class="hidden">
+        <h1>GAME OVER</h1>
+        <p style="color: white; font-size: 24px; margin: 20px;">¡Inténtalo de nuevo!</p>
+        <button class="button" onclick="restartGame()">REINTENTAR</button>
+        <button class="button" onclick="backToMenu()">MENÚ PRINCIPAL</button>
+    </div>
+
+    <div id="victory" class="hidden">
+        <h1>¡VICTORIA!</h1>
+        <p style="color: white; font-size: 24px; margin: 20px;">¡Has completado todos los niveles!</p>
+        <button class="button" onclick="backToMenu()">MENÚ PRINCIPAL</button>
+    </div>
+
+    <div id="gameContainer" class="hidden">
+        <div id="gameHeader">
+            <div class="gameInfo">Nivel: <span id="levelDisplay">1</span></div>
+            <div class="gameInfo">Vidas: <span id="livesDisplay">3</span></div>
+            <div class="gameInfo">Enemigos: <span id="enemyCount">0</span></div>
+            <div class="gameInfo">Bombas: <span id="bombCount">1</span></div>
+            <div class="gameInfo">Poder: <span id="powerDisplay">1</span></div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+        <div id="controls">
+            <p><strong>Controles:</strong> Flechas o WASD para mover | ESPACIO para colocar bomba</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const TILE_SIZE = 40;
+        const GRID_WIDTH = 15;
+        const GRID_HEIGHT = 13;
+        
+        canvas.width = GRID_WIDTH * TILE_SIZE;
+        canvas.height = GRID_HEIGHT * TILE_SIZE;
+
+        const PLAYER_SPEED = 4;
+        const ENEMY_SPEED = 2;
+        const BOMB_TIMER = 3000;
+        const EXPLOSION_DURATION = 500;
+
+        let gameState = {
+            level: 1,
+            maxLevel: 20,
+            player: null,
+            enemies: [],
+            bombs: [],
+            explosions: [],
+            powerups: [],
+            grid: [],
+            gameRunning: false,
+            keys: {},
+            playerBombCount: 1,
+            playerBombPower: 1,
+            playerLives: 3
+        };
+
+        const characters = [
+            { name: 'Bomberman', color: '#fff', accent: '#000' },
+            { name: 'Black Bomberman', color: '#2d3748', accent: '#e53e3e' },
+            { name: 'Blue Bomberman', color: '#4299e1', accent: '#fff' },
+            { name: 'Red Bomberman', color: '#f56565', accent: '#fff' },
+            { name: 'Green Bomberman', color: '#48bb78', accent: '#fff' },
+            { name: 'Pink Bomberman', color: '#ed64a6', accent: '#fff' }
+        ];
+
+        function initGrid() {
+            gameState.grid = [];
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                gameState.grid[y] = [];
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    if (x % 2 === 1 && y % 2 === 1) {
+                        gameState.grid[y][x] = 'solid';
+                    } else if ((x === 0 || x === 1) && (y === 0 || y === 1)) {
+                        gameState.grid[y][x] = 'empty';
+                    } else if (Math.random() < 0.6) {
+                        gameState.grid[y][x] = 'breakable';
+                    } else {
+                        gameState.grid[y][x] = 'empty';
+                    }
+                }
+            }
+        }
+
+        function createPlayer() {
+            return {
+                x: TILE_SIZE / 2,
+                y: TILE_SIZE / 2,
+                width: TILE_SIZE * 0.7,
+                height: TILE_SIZE * 0.7,
+                speed: PLAYER_SPEED,
+                color: characters[0].color,
+                accent: characters[0].accent,
+                alive: true
+            };
+        }
+
+        function createEnemy(x, y, charIndex) {
+            return {
+                x: x * TILE_SIZE + TILE_SIZE / 2,
+                y: y * TILE_SIZE + TILE_SIZE / 2,
+                width: TILE_SIZE * 0.7,
+                height: TILE_SIZE * 0.7,
+                speed: ENEMY_SPEED,
+                color: characters[charIndex].color,
+                accent: characters[charIndex].accent,
+                direction: Math.floor(Math.random() * 4),
+                changeDirectionTimer: 0,
+                alive: true
+            };
+        }
+
+        function spawnEnemies() {
+            gameState.enemies = [];
+            const enemyCount = Math.min(3 + gameState.level, 8);
+            const spawnPositions = [];
+            
+            for (let y = GRID_HEIGHT - 3; y < GRID_HEIGHT; y++) {
+                for (let x = GRID_WIDTH - 3; x < GRID_WIDTH; x++) {
+                    if (gameState.grid[y][x] === 'empty') {
+                        spawnPositions.push({x, y});
+                    }
+                }
+            }
+
+            for (let i = 0; i < enemyCount && spawnPositions.length > 0; i++) {
+                const pos = spawnPositions.splice(Math.floor(Math.random() * spawnPositions.length), 1)[0];
+                const charIndex = (i % (characters.length - 1)) + 1;
+                gameState.enemies.push(createEnemy(pos.x, pos.y, charIndex));
+            }
+        }
+
+        function getTilePos(pixelPos) {
+            return Math.floor(pixelPos / TILE_SIZE);
+        }
+
+        function canMove(entity, dx, dy) {
+            const newX = entity.x + dx;
+            const newY = entity.y + dy;
+            
+            const left = newX - entity.width / 2;
+            const right = newX + entity.width / 2;
+            const top = newY - entity.height / 2;
+            const bottom = newY + entity.height / 2;
+
+            const corners = [
+                {x: left, y: top},
+                {x: right, y: top},
+                {x: left, y: bottom},
+                {x: right, y: bottom}
+            ];
+
+            for (let corner of corners) {
+                const tileX = getTilePos(corner.x);
+                const tileY = getTilePos(corner.y);
+
+                if (tileX < 0 || tileX >= GRID_WIDTH || tileY < 0 || tileY >= GRID_HEIGHT) {
+                    return false;
+                }
+
+                const tile = gameState.grid[tileY][tileX];
+                if (tile === 'solid' || tile === 'breakable') {
+                    return false;
+                }
+            }
+
+            const entityCurrentTileX = getTilePos(entity.x);
+            const entityCurrentTileY = getTilePos(entity.y);
+            const entityNewTileX = getTilePos(newX);
+            const entityNewTileY = getTilePos(newY);
+
+            for (let bomb of gameState.bombs) {
+                if (bomb.tileX === entityCurrentTileX && bomb.tileY === entityCurrentTileY) {
+                    continue;
+                }
+
+                if (bomb.tileX === entityNewTileX && bomb.tileY === entityNewTileY) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        function updatePlayer() {
+            if (!gameState.player.alive) return;
+
+            let dx = 0, dy = 0;
+
+            if (gameState.keys['ArrowLeft'] || gameState.keys['a']) dx -= gameState.player.speed;
+            if (gameState.keys['ArrowRight'] || gameState.keys['d']) dx += gameState.player.speed;
+            if (gameState.keys['ArrowUp'] || gameState.keys['w']) dy -= gameState.player.speed;
+            if (gameState.keys['ArrowDown'] || gameState.keys['s']) dy += gameState.player.speed;
+
+            if (dx !== 0 && canMove(gameState.player, dx, 0)) {
+                gameState.player.x += dx;
+            }
+            if (dy !== 0 && canMove(gameState.player, 0, dy)) {
+                gameState.player.y += dy;
+            }
+
+            checkPowerupCollection();
+        }
+
+        function updateEnemies() {
+            gameState.enemies.forEach(enemy => {
+                if (!enemy.alive) return;
+
+                enemy.changeDirectionTimer++;
+                if (enemy.changeDirectionTimer > 60) {
+                    enemy.direction = Math.floor(Math.random() * 4);
+                    enemy.changeDirectionTimer = 0;
+                }
+
+                let dx = 0, dy = 0;
+                switch(enemy.direction) {
+                    case 0: dy = -enemy.speed; break;
+                    case 1: dx = enemy.speed; break;
+                    case 2: dy = enemy.speed; break;
+                    case 3: dx = -enemy.speed; break;
+                }
+
+                if (canMove(enemy, dx, dy)) {
+                    enemy.x += dx;
+                    enemy.y += dy;
+                } else {
+                    enemy.direction = Math.floor(Math.random() * 4);
+                }
+            });
+        }
+
+        function placeBomb() {
+            const activeBombs = gameState.bombs.filter(b => !b.exploded).length;
+            if (activeBombs >= gameState.playerBombCount) return;
+
+            const tileX = getTilePos(gameState.player.x);
+            const tileY = getTilePos(gameState.player.y);
+
+            const bombExists = gameState.bombs.some(b => 
+                getTilePos(b.x) === tileX && getTilePos(b.y) === tileY
+            );
+
+            if (!bombExists) {
+                gameState.bombs.push({
+                    x: tileX * TILE_SIZE + TILE_SIZE / 2,
+                    y: tileY * TILE_SIZE + TILE_SIZE / 2,
+                    tileX: tileX,
+                    tileY: tileY,
+                    timer: BOMB_TIMER,
+                    power: gameState.playerBombPower,
+                    exploded: false,
+                    placedByPlayer: true
+                });
+            }
+        }
+
+        function updateBombs() {
+            gameState.bombs = gameState.bombs.filter(bomb => {
+                bomb.timer -= 16.67;
+                if (bomb.timer <= 0 && !bomb.exploded) {
+                    explodeBomb(bomb);
+                    bomb.exploded = true;
+                    return false;
+                }
+                return true;
+            });
+        }
+
+        function explodeBomb(bomb) {
+            const tileX = bomb.tileX;
+            const tileY = bomb.tileY;
+
+            const explosions = [{x: tileX, y: tileY, center: true}];
+
+            const directions = [
+                {dx: 0, dy: -1, name: 'up'},
+                {dx: 1, dy: 0, name: 'right'},
+                {dx: 0, dy: 1, name: 'down'},
+                {dx: -1, dy: 0, name: 'left'}
+            ];
+
+            directions.forEach(dir => {
+                for (let i = 1; i <= bomb.power; i++) {
+                    const x = tileX + dir.dx * i;
+                    const y = tileY + dir.dy * i;
+
+                    if (x < 0 || x >= GRID_WIDTH || y < 0 || y >= GRID_HEIGHT) break;
+
+                    const tile = gameState.grid[y][x];
+                    if (tile === 'solid') break;
+
+                    explosions.push({x, y, center: false, direction: dir.name});
+
+                    if (tile === 'breakable') {
+                        gameState.grid[y][x] = 'empty';
+                        if (Math.random() < 0.3) {
+                            spawnPowerup(x, y);
+                        }
+                        break;
+                    }
+                }
+            });
+
+            explosions.forEach(exp => {
+                gameState.explosions.push({
+                    x: exp.x,
+                    y: exp.y,
+                    timer: EXPLOSION_DURATION,
+                    center: exp.center,
+                    direction: exp.direction || 'center'
+                });
+            });
+
+            checkExplosionCollisions(explosions);
+        }
+
+        function spawnPowerup(x, y) {
+            const type = Math.random() < 0.5 ? 'bomb' : 'power';
+            gameState.powerups.push({
+                x: x * TILE_SIZE + TILE_SIZE / 2,
+                y: y * TILE_SIZE + TILE_SIZE / 2,
+                type: type
+            });
+        }
+
+        function checkPowerupCollection() {
+            gameState.powerups = gameState.powerups.filter(powerup => {
+                const dist = Math.hypot(gameState.player.x - powerup.x, gameState.player.y - powerup.y);
+                if (dist < TILE_SIZE * 0.6) {
+                    if (powerup.type === 'bomb') {
+                        gameState.playerBombCount++;
+                    } else {
+                        gameState.playerBombPower++;
+                    }
+                    updateUI();
+                    return false;
+                }
+                return true;
+            });
+        }
+
+        function checkExplosionCollisions(explosions) {
+            explosions.forEach(exp => {
+                const expX = exp.x * TILE_SIZE + TILE_SIZE / 2;
+                const expY = exp.y * TILE_SIZE + TILE_SIZE / 2;
+
+                const playerDist = Math.hypot(gameState.player.x - expX, gameState.player.y - expY);
+                if (playerDist < TILE_SIZE * 0.6) {
+                    gameState.player.alive = false;
+                    gameState.playerLives--;
+                    
+                    if (gameState.playerLives > 0) {
+                        setTimeout(() => {
+                            respawnPlayer();
+                        }, 1000);
+                    }
+                }
+
+                gameState.enemies.forEach(enemy => {
+                    const enemyDist = Math.hypot(enemy.x - expX, enemy.y - expY);
+                    if (enemyDist < TILE_SIZE * 0.6) {
+                        enemy.alive = false;
+                    }
+                });
+            });
+        }
+
+        function respawnPlayer() {
+            if (gameState.playerLives > 0 && gameState.gameRunning) {
+                gameState.player = createPlayer();
+                updateUI();
+            }
+        }
+
+        function updateExplosions() {
+            gameState.explosions = gameState.explosions.filter(exp => {
+                exp.timer -= 16.67;
+                return exp.timer > 0;
+            });
+        }
+
+        function drawGrid() {
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    const tile = gameState.grid[y][x];
+                    
+                    if ((x + y) % 2 === 0) {
+                        ctx.fillStyle = '#3a4a5a';
+                    } else {
+                        ctx.fillStyle = '#2d3748';
+                    }
+                    ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
+                    if (tile === 'solid') {
+                        ctx.fillStyle = '#1a202c';
+                        ctx.fillRect(x * TILE_SIZE + 2, y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                        ctx.fillStyle = '#4a5568';
+                        ctx.fillRect(x * TILE_SIZE + 6, y * TILE_SIZE + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+                    } else if (tile === 'breakable') {
+                        ctx.fillStyle = '#8b5a3c';
+                        ctx.fillRect(x * TILE_SIZE + 4, y * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+                        ctx.fillStyle = '#a0715e';
+                        ctx.fillRect(x * TILE_SIZE + 8, y * TILE_SIZE + 8, TILE_SIZE - 16, TILE_SIZE - 16);
+                    }
+                }
+            }
+        }
+
+        function drawCharacter(entity) {
+            ctx.save();
+            ctx.translate(entity.x, entity.y);
+            
+            ctx.fillStyle = entity.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, entity.width / 2, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = entity.accent;
+            ctx.beginPath();
+            ctx.arc(-entity.width / 6, -entity.height / 6, entity.width / 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(entity.width / 6, -entity.height / 6, entity.width / 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = entity.accent;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, entity.height / 8, entity.width / 4, 0, Math.PI);
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+
+        function drawBombs() {
+            gameState.bombs.forEach(bomb => {
+                const flash = Math.sin(Date.now() / 100) > 0;
+                
+                const centerX = bomb.x;
+                const centerY = bomb.y;
+                
+                ctx.fillStyle = flash ? '#1a1a1a' : '#333';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, TILE_SIZE / 3, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#ff6b6b';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY - TILE_SIZE / 4, TILE_SIZE / 8, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawExplosions() {
+            gameState.explosions.forEach(exp => {
+                const alpha = exp.timer / EXPLOSION_DURATION;
+                ctx.globalAlpha = alpha;
+                
+                const centerX = exp.x * TILE_SIZE + TILE_SIZE / 2;
+                const centerY = exp.y * TILE_SIZE + TILE_SIZE / 2;
+                
+                if (exp.center) {
+                    const gradient = ctx.createRadialGradient(
+                        centerX, centerY, 0,
+                        centerX, centerY, TILE_SIZE / 2
+                    );
+                    gradient.addColorStop(0, '#ffeb3b');
+                    gradient.addColorStop(0.5, '#ff9800');
+                    gradient.addColorStop(1, '#ff5722');
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(exp.x * TILE_SIZE, exp.y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                } else {
+                    const gradient = ctx.createRadialGradient(
+                        centerX, centerY, 0,
+                        centerX, centerY, TILE_SIZE / 2
+                    );
+                    gradient.addColorStop(0, '#ffeb3b');
+                    gradient.addColorStop(0.5, '#ff9800');
+                    gradient.addColorStop(1, '#ff5722');
+                    
+                    ctx.fillStyle = gradient;
+                    
+                    if (exp.direction === 'up' || exp.direction === 'down') {
+                        ctx.fillRect(
+                            exp.x * TILE_SIZE + TILE_SIZE / 4, 
+                            exp.y * TILE_SIZE, 
+                            TILE_SIZE / 2, 
+                            TILE_SIZE
+                        );
+                    } else {
+                        ctx.fillRect(
+                            exp.x * TILE_SIZE, 
+                            exp.y * TILE_SIZE + TILE_SIZE / 4, 
+                            TILE_SIZE, 
+                            TILE_SIZE / 2
+                        );
+                    }
+                }
+                
+                ctx.globalAlpha = 1;
+            });
+        }
+
+        function drawPowerups() {
+            gameState.powerups.forEach(powerup => {
+                ctx.save();
+                ctx.translate(powerup.x, powerup.y);
+                
+                if (powerup.type === 'bomb') {
+                    ctx.fillStyle = '#4a90e2';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, TILE_SIZE / 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 16px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('B', 0, 0);
+                } else {
+                    ctx.fillStyle = '#e74c3c';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, TILE_SIZE / 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 16px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('P', 0, 0);
+                }
+                
+                ctx.restore();
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawGrid();
+            drawExplosions();
+            drawPowerups();
+            drawBombs();
+            
+            if (gameState.player.alive) {
+                drawCharacter(gameState.player);
+            }
+            
+            gameState.enemies.forEach(enemy => {
+                if (enemy.alive) {
+                    drawCharacter(enemy);
+                }
+            });
+        }
+
+        function checkLevelComplete() {
+            const allEnemiesDead = gameState.enemies.every(e => !e.alive);
+            if (allEnemiesDead && gameState.player.alive) {
+                if (gameState.level < gameState.maxLevel) {
+                    gameState.level++;
+                    initLevel();
+                } else {
+                    endGame(true);
+                }
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('levelDisplay').textContent = gameState.level;
+            document.getElementById('livesDisplay').textContent = gameState.playerLives;
+            document.getElementById('enemyCount').textContent = gameState.enemies.filter(e => e.alive).length;
+            document.getElementById('bombCount').textContent = gameState.playerBombCount;
+            document.getElementById('powerDisplay').textContent = gameState.playerBombPower;
+        }
+
+        function gameLoop() {
+            if (!gameState.gameRunning) return;
+
+            updatePlayer();
+            updateEnemies();
+            updateBombs();
+            updateExplosions();
+            draw();
+            updateUI();
+
+            if (!gameState.player.alive && gameState.playerLives <= 0) {
+                endGame(false);
+                return;
+            }
+
+            checkLevelComplete();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function initLevel() {
+            initGrid();
+            gameState.player = createPlayer();
+            spawnEnemies();
+            gameState.bombs = [];
+            gameState.explosions = [];
+            gameState.powerups = [];
+            updateUI();
+        }
+
+        function startGame() {
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('gameContainer').classList.remove('hidden');
+            
+            gameState.level = 1;
+            gameState.playerBombCount = 1;
+            gameState.playerBombPower = 1;
+            gameState.playerLives = 3;
+            gameState.gameRunning = true;
+            
+            initLevel();
+            gameLoop();
+        }
+
+        function restartGame() {
+            document.getElementById('gameOver').classList.add('hidden');
+            document.getElementById('gameContainer').classList.remove('hidden');
+            
+            gameState.gameRunning = true;
+            initLevel();
+            gameLoop();
+        }
+
+        function backToMenu() {
+            document.getElementById('gameOver').classList.add('hidden');
+            document.getElementById('victory').classList.add('hidden');
+            document.getElementById('gameContainer').classList.add('hidden');
+            document.getElementById('menu').classList.remove('hidden');
+            gameState.gameRunning = false;
+        }
+
+        function endGame(victory) {
+            gameState.gameRunning = false;
+            document.getElementById('gameContainer').classList.add('hidden');
+            
+            if (victory) {
+                document.getElementById('victory').classList.remove('hidden');
+            } else {
+                document.getElementById('gameOver').classList.remove('hidden');
+            }
+        }
+
+        function showCredits() {
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('credits').classList.remove('hidden');
+        }
+
+        function hideCredits() {
+            document.getElementById('credits').classList.add('hidden');
+            document.getElementById('menu').classList.remove('hidden');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            gameState.keys[e.key] = true;
+            
+            if (e.key === ' ' && gameState.gameRunning) {
+                e.preventDefault();
+                placeBomb();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            gameState.keys[e.key] = false;
+        });
+
+        window.addEventListener('resize', () => {
+            const container = document.getElementById('gameContainer');
+            const maxWidth = window.innerWidth * 0.95;
+            const maxHeight = window.innerHeight * 0.8;
+            
+            if (canvas.width > maxWidth || canvas.height > maxHeight) {
+                const scale = Math.min(maxWidth / canvas.width, maxHeight / canvas.height);
+                canvas.style.transform = `scale(${scale})`;
+            }
+        });
+    </script>
+</body>
+</html>
